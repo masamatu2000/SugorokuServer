@@ -1,8 +1,9 @@
-#include<Winsock2.h>
+﻿#include<Winsock2.h>
 #include <vector>
 #include <ws2tcpip.h>
 #include<iostream>
 #include<string>
+#include<algorithm>
 #pragma comment(lib, "ws2_32.lib")
 using namespace std;
 const int COUSTOMER_NUM = 4;
@@ -55,6 +56,7 @@ int main()
 
 	// クライアントソケット管理
 	vector<SOCKET> socks;
+	vector<SOCKET>alreadySocks;
 	SOCKADDR_IN clientAddr;
 	int addressLength = sizeof(SOCKADDR_IN);
 	int index = 0;
@@ -67,6 +69,9 @@ int main()
 	const int WIN_SCISSOR = 6;
 	const int WIN_PAPER = 6;
 	const int LOSE = 0;
+	int StoneCounter = 0;
+	int PaperCounter = 0;
+	int ScissorCounter = 0;
 	//じゃんけんが行われたか
 	bool DoneJanken = false;
 
@@ -79,101 +84,129 @@ int main()
 		int MovePaper = 0;
 		// 接続受け入れ
 		if (socks.size() < COUSTOMER_NUM) {
-		int tmpSock = accept(listenSock, (SOCKADDR*)&clientAddr, &addressLength);
-		if (tmpSock > 0)
-		{
-			ioctlsocket(tmpSock, FIONBIO, &cmdarg);
-			socks.push_back(tmpSock);
-
+			int tmpSock = accept(listenSock, (SOCKADDR*)&clientAddr, &addressLength);
+			if (tmpSock > 0)
+			{
+				//もうすでに同じSockがあるかチェック
+				ioctlsocket(tmpSock, FIONBIO, &cmdarg);
+				socks.push_back(tmpSock);
+				cout << "Player Entry.";
+			}
 		}
-	}
-	// 受信処理
+		// 受信処理
 		for (int i = 0; i < socks.size(); i++)
 		{
-			string recvData;
+			auto s = std::find(alreadySocks.begin(), alreadySocks.end(), socks[i]);
+			char recvData[256];
 			int ret = recv(socks[i], (char*)&recvData, sizeof(recvData), 0);
 
 			//ここでストリングでグー・チョキ・パーかをそれぞれのプレイヤーから受け取る
 			// そして誰が何を出したかを覚えておく
-			if (ret > 0)
+			if (ret > 0 && s == alreadySocks.end())
 			{
-				if (recvData == "グー")
+				std::string hand(recvData, ret);
+				if (hand == "グー")
 				{
+					StoneCounter++;
+					cout << "StoneCounter:" << StoneCounter;
 					Stone.push_back(socks[i]);
+					alreadySocks.push_back(socks[i]);
 				}
-				else if (recvData == "チョキ")
+				else if (hand == "チョキ")
 				{
+					ScissorCounter++;
+					cout << "ScissorCounter:" << ScissorCounter;
 					Scissor.push_back(socks[i]);
+					alreadySocks.push_back(socks[i]);
+				}
+				else if (hand == "パー") {
+					PaperCounter++;
+					cout << "PaperCounter:" << PaperCounter;
+					Paper.push_back(socks[i]);
+					alreadySocks.push_back(socks[i]);
 				}
 				else {
-					Paper.push_back(socks[i]);
+					cout << "CANNOT discrimination hand" << endl;
 				}
 			}
-
 			else {
-				if (WSAGetLastError() == WSAECONNRESET)
+				if (ret == 0 ||
+					(ret == SOCKET_ERROR && WSAGetLastError() == WSAECONNRESET))
 				{
 					cout << "shutdown" << endl;
 					shutdown(socks[i], SD_BOTH);
 					closesocket(socks[i]);
-					socks[i] = -1;
+					socks[i] = INVALID_SOCKET;;
+					if (s != alreadySocks.end())
+						alreadySocks.erase(s);
 				}
 			}
 
-	}
-	//全員が手を出したかチェック
-	if (Stone.size() + Scissor.size() + Paper.size() == socks.size()) {
-		DoneJanken = true;
-		//じゃんけんの勝敗判定
-		if (Stone.size() > 0 && Scissor.size() > 0 && Paper.size() > 0)
-		{
-			//あいこ
 		}
-		else if (Stone.size() > 0 && Scissor.size() > 0 && Paper.size() <= 0)
-		{
-			//グー（Stone）が勝ち
-			MoveStone = WIN_STONE;
+		//全員が手を出したかチェック
+		if (Stone.size() + Scissor.size() + Paper.size() == socks.size()) {
+			DoneJanken = true;
+			//じゃんけんの勝敗判定
+			if (Stone.size() > 0 && Scissor.size() > 0 && Paper.size() > 0)
+			{
+				//あいこ
+			}
+			else if (Stone.size() > 0 && Scissor.size() > 0 && Paper.size() <= 0)
+			{
+				//グー（Stone）が勝ち
+				MoveStone = WIN_STONE;
+			}
+			else if (Stone.size() > 0 && Scissor.size() <= 0 && Paper.size() > 0)
+			{
+				//パーが勝ち
+				MovePaper = WIN_PAPER;
+			}
+			else if (Stone.size() <= 0 && Scissor.size() > 0 && Paper.size() > 0)
+			{
+				//チョキが勝ち
+				MoveScissor = WIN_SCISSOR;
+			}
+			for (const auto& s : Stone)
+			{
+				int ret = send(s, (char*)&MoveStone, sizeof(MoveStone), 0);
+				if (ret < 0)
+					cout << "Error:Send" << endl;
+			}
+			for (const auto& p : Paper)
+			{
+				int ret = send(p, (char*)&MovePaper, sizeof(MovePaper), 0);
+				if (ret < 0)
+					cout << "Error:Send" << endl;
+			}
+			for (const auto& sc : Scissor)
+			{
+				int ret = send(sc, (char*)&MoveScissor, sizeof(MoveScissor), 0);
+				if (ret < 0)
+					cout << "Error:Send" << endl;
+			}
 		}
-		else if (Stone.size() > 0 && Scissor.size() <= 0 && Paper.size() > 0)
-		{
-			//パーが勝ち
-			MovePaper = WIN_PAPER;
+		//じゃんけんが行われた時だけ出された手をリセット
+		if (DoneJanken) {
+			Stone.clear();
+			Scissor.clear();
+			Paper.clear();
+			alreadySocks.clear();
+			StoneCounter = 0;
+			ScissorCounter = 0;
+			PaperCounter = 0;
+			DoneJanken = false;
 		}
-		else if (Stone.size() <= 0 && Scissor.size() > 0 && Paper.size() > 0)
-		{
-			//チョキが勝ち
-			MoveScissor = WIN_SCISSOR;
-		}
-		for (const auto& s : Stone)
-		{
-			int ret = send(s, (char*)&MoveStone, sizeof(MoveStone), 0);
-			if (ret < 0)
-				cout << "Error:Send" << endl;
-		}
-		for (const auto& p : Paper)
-		{
-			int ret = send(p, (char*)&MovePaper, sizeof(MovePaper), 0);
-			if (ret < 0)
-				cout << "Error:Send" << endl;
-		}
-		for (const auto& sc : Scissor)
-		{
-			int ret = send(sc, (char*)&MoveScissor, sizeof(MoveScissor), 0);
-			if (ret < 0)
-				cout << "Error:Send" << endl;
-		}
-	}
-	//じゃんけんが行われた時だけ出された手をリセット
-	if (DoneJanken) {
-		Stone.clear();
-		Scissor.clear();
-		Paper.clear();
-		DoneJanken = false;
-	}
 		// 切断されたソケットの削除
+		auto isDisconnected = [](SOCKET sock) {
+
+			if (sock == INVALID_SOCKET) {
+				cout << "Player Leave" << endl;
+				return true;
+			}
+			return false;
+	};
 		socks.erase(
-		remove_if(socks.begin(), socks.end(), [](SOCKET sock)
-			{ return sock == -1; }),
+			std::remove_if(socks.begin(), socks.end(),isDisconnected),
 			socks.end());
 	}
 }
