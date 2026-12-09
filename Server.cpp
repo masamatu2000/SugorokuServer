@@ -78,10 +78,11 @@ int main()
 	int ScissorCounter = 0;
 	//じゃんけんが行われたか
 	bool DoneJanken = false;
-
+	int disconected = 0;
 	// メインループ
 	while (1)
 	{
+		
 		//各手の移動量
 		int MoveStone = 0;
 		int MoveScissor = 0;
@@ -103,16 +104,15 @@ int main()
 			auto s = std::find(alreadySocks.begin(), alreadySocks.end(), socks[i]);
 			char recvData=-1;
 			int ret = recv(socks[i], (char*)&recvData, sizeof(recvData), 0);
-
+			
 			//ここでストリングでグー・チョキ・パーかをそれぞれのプレイヤーから受け取る
 			// そして誰が何を出したかを覚えておく
-			bool IsAlready = (s == alreadySocks.end());
-			if (ret > 0 && IsAlready)
+			
+			if (ret > 0)
 			{
 				if (recvData==STONE_NUBER)
 				{
 					StoneCounter++;
-					cout << "StoneCounter:" << StoneCounter;
 					Stone.push_back(socks[i]);
 					alreadySocks.push_back(socks[i]);
 					
@@ -120,14 +120,12 @@ int main()
 				else if (recvData ==SCISSOR_NUMBER)
 				{
 					ScissorCounter++;
-					cout << "ScissorCounter:" << ScissorCounter;
 					Scissor.push_back(socks[i]);
 					alreadySocks.push_back(socks[i]);
 					
 				}
 				else if (recvData ==PAPER_NUMBER) {
 					PaperCounter++;
-					cout << "PaperCounter:" << PaperCounter;
 					Paper.push_back(socks[i]);
 					alreadySocks.push_back(socks[i]);
 					
@@ -136,26 +134,33 @@ int main()
 					cout << "CANNOT discrimination hand" << endl;
 				}
 			}
-			/*else if (s != alreadySocks.end())
-			{
-				cout << "Already Select Hands" << endl;
-			}*/
 			else {
 				if (ret == 0 ||
 					(ret == SOCKET_ERROR && WSAGetLastError() == WSAECONNRESET))
 				{
+					auto st = std::find(Stone.begin(), Stone.end(), socks[i]);
+					auto sc= std::find(Scissor.begin(), Scissor.end(), socks[i]);
+					auto pa= std::find(Paper.begin(), Paper.end(), socks[i]);
+					if (st != Stone.end())
+						Stone.erase(st);
+					else if (sc != Scissor.end())
+						Scissor.erase(sc);
+					else if (pa != Paper.end())
+						Paper.erase(pa);
 					cout << "shutdown" << endl;
 					shutdown(socks[i], SD_BOTH);
 					closesocket(socks[i]);
 					socks[i] = INVALID_SOCKET;;
-					if (s != alreadySocks.end())
-						alreadySocks.erase(s);
+					//cout << "Player Count:" << socks.size() - 1 << endl;
+					cout << "Scissor Count:" << Scissor.size() << endl;
+					cout << "Paper Count:" << Paper.size() << endl;
+					cout << "Stone Count:" << Stone.size() << endl;
 				}
 			}
 
 		}
 		//全員が手を出したかチェック
-		if (Stone.size() + Scissor.size() + Paper.size() == socks.size()&&socks.size()>2) {
+		if ((Stone.size() + Scissor.size() + Paper.size() == socks.size())&&socks.size()>=2) {
 			DoneJanken = true;
 			//じゃんけんの勝敗判定
 			if (Stone.size() > 0 && Scissor.size() > 0 && Paper.size() > 0)
@@ -164,22 +169,25 @@ int main()
 				MoveStone = JANKEN_DRAW;
 				MovePaper = JANKEN_DRAW;
 				MoveScissor = JANKEN_DRAW;
-
+				cout << "Draw" << endl;
 			}
 			else if (Stone.size() > 0 && Scissor.size() > 0 && Paper.size() <= 0)
 			{
 				//グー（Stone）が勝ち
 				MoveStone = WIN_STONE;
+				cout << "Stone Win" << endl;
 			}
 			else if (Stone.size() > 0 && Scissor.size() <= 0 && Paper.size() > 0)
 			{
 				//パーが勝ち
 				MovePaper = WIN_PAPER;
+				cout << "Papaer Win" << endl;
 			}
 			else if (Stone.size() <= 0 && Scissor.size() > 0 && Paper.size() > 0)
 			{
 				//チョキが勝ち
 				MoveScissor = WIN_SCISSOR;
+				cout << "Scissor Win" << endl;
 			}
 			//値を送信
 			for (const auto& s : Stone)
@@ -203,6 +211,7 @@ int main()
 		}
 		//じゃんけんが行われた時だけ出された手をリセット
 		if (DoneJanken) {
+			cout << "Janken Done" << endl;
 			Stone.clear();
 			Scissor.clear();
 			Paper.clear();
@@ -210,13 +219,18 @@ int main()
 			StoneCounter = 0;
 			ScissorCounter = 0;
 			PaperCounter = 0;
+			disconected = 0;
 			DoneJanken = false;
+			cout << "Scissor Count:" << Scissor.size() << endl;
+			cout << "Paper Count:" << Paper.size() << endl;
+			cout << "Stone Count:" << Stone.size() << endl;
 		}
 		// 切断されたソケットの削除
 		auto isDisconnected = [](SOCKET sock) {
 
 			if (sock == INVALID_SOCKET) {
 				cout << "Player Leave" << endl;
+			
 				return true;
 			}
 			return false;
