@@ -7,6 +7,10 @@
 #pragma comment(lib, "ws2_32.lib")
 using namespace std;
 const int COUSTOMER_NUM = 4;
+const int JANKEN_DRAW = -1;//あいこ
+const int STONE_NUBER = 0;
+const int SCISSOR_NUMBER = 1;
+const int PAPER_NUMBER = 2;
 int main()
 {
 	// WinSock2.2 初期化
@@ -97,38 +101,45 @@ int main()
 		for (int i = 0; i < socks.size(); i++)
 		{
 			auto s = std::find(alreadySocks.begin(), alreadySocks.end(), socks[i]);
-			char recvData[256];
+			char recvData=-1;
 			int ret = recv(socks[i], (char*)&recvData, sizeof(recvData), 0);
 
 			//ここでストリングでグー・チョキ・パーかをそれぞれのプレイヤーから受け取る
 			// そして誰が何を出したかを覚えておく
-			if (ret > 0 && s == alreadySocks.end())
+			bool IsAlready = (s == alreadySocks.end());
+			if (ret > 0 && IsAlready)
 			{
-				std::string hand(recvData, ret);
-				if (hand == "グー")
+				if (recvData==STONE_NUBER)
 				{
 					StoneCounter++;
 					cout << "StoneCounter:" << StoneCounter;
 					Stone.push_back(socks[i]);
 					alreadySocks.push_back(socks[i]);
+					
 				}
-				else if (hand == "チョキ")
+				else if (recvData ==SCISSOR_NUMBER)
 				{
 					ScissorCounter++;
 					cout << "ScissorCounter:" << ScissorCounter;
 					Scissor.push_back(socks[i]);
 					alreadySocks.push_back(socks[i]);
+					
 				}
-				else if (hand == "パー") {
+				else if (recvData ==PAPER_NUMBER) {
 					PaperCounter++;
 					cout << "PaperCounter:" << PaperCounter;
 					Paper.push_back(socks[i]);
 					alreadySocks.push_back(socks[i]);
+					
 				}
 				else {
 					cout << "CANNOT discrimination hand" << endl;
 				}
 			}
+			/*else if (s != alreadySocks.end())
+			{
+				cout << "Already Select Hands" << endl;
+			}*/
 			else {
 				if (ret == 0 ||
 					(ret == SOCKET_ERROR && WSAGetLastError() == WSAECONNRESET))
@@ -144,12 +155,16 @@ int main()
 
 		}
 		//全員が手を出したかチェック
-		if (Stone.size() + Scissor.size() + Paper.size() == socks.size()) {
+		if (Stone.size() + Scissor.size() + Paper.size() == socks.size()&&socks.size()>2) {
 			DoneJanken = true;
 			//じゃんけんの勝敗判定
 			if (Stone.size() > 0 && Scissor.size() > 0 && Paper.size() > 0)
 			{
 				//あいこ
+				MoveStone = JANKEN_DRAW;
+				MovePaper = JANKEN_DRAW;
+				MoveScissor = JANKEN_DRAW;
+
 			}
 			else if (Stone.size() > 0 && Scissor.size() > 0 && Paper.size() <= 0)
 			{
@@ -166,6 +181,7 @@ int main()
 				//チョキが勝ち
 				MoveScissor = WIN_SCISSOR;
 			}
+			//値を送信
 			for (const auto& s : Stone)
 			{
 				int ret = send(s, (char*)&MoveStone, sizeof(MoveStone), 0);
@@ -204,7 +220,7 @@ int main()
 				return true;
 			}
 			return false;
-	};
+		};
 		socks.erase(
 			std::remove_if(socks.begin(), socks.end(),isDisconnected),
 			socks.end());
