@@ -95,7 +95,7 @@ int main()
 				//もうすでに同じSockがあるかチェック
 				ioctlsocket(tmpSock, FIONBIO, &cmdarg);
 				socks.push_back(tmpSock);
-				cout << "Player Entry.";
+				cout << "Player Entry." << endl;
 			}
 		}
 		// 受信処理
@@ -115,20 +115,20 @@ int main()
 					StoneCounter++;
 					Stone.push_back(socks[i]);
 					alreadySocks.push_back(socks[i]);
-					
+					cout << "Add Stone" << endl;
 				}
 				else if (recvData ==SCISSOR_NUMBER)
 				{
 					ScissorCounter++;
 					Scissor.push_back(socks[i]);
 					alreadySocks.push_back(socks[i]);
-					
+					cout << "Add Scissor" << endl;
 				}
 				else if (recvData ==PAPER_NUMBER) {
 					PaperCounter++;
 					Paper.push_back(socks[i]);
 					alreadySocks.push_back(socks[i]);
-					
+					cout << "Add Paper" << endl;
 				}
 				else {
 					cout << "CANNOT discrimination hand" << endl;
@@ -152,15 +152,18 @@ int main()
 					closesocket(socks[i]);
 					socks[i] = INVALID_SOCKET;;
 					//cout << "Player Count:" << socks.size() - 1 << endl;
-					cout << "Scissor Count:" << Scissor.size() << endl;
-					cout << "Paper Count:" << Paper.size() << endl;
-					cout << "Stone Count:" << Stone.size() << endl;
 				}
 			}
 
 		}
 		//全員が手を出したかチェック
+		
+		
+	
 		if ((Stone.size() + Scissor.size() + Paper.size() == socks.size())&&socks.size()>=2) {
+			cout << "Stone Count:" << Stone.size() << endl;
+			cout << "Scissor Count:" << Scissor.size() << endl;
+			cout << "Paper Count:" << Paper.size() << endl;
 			DoneJanken = true;
 			//じゃんけんの勝敗判定
 			if (Stone.size() > 0 && Scissor.size() > 0 && Paper.size() > 0)
@@ -221,9 +224,9 @@ int main()
 			PaperCounter = 0;
 			disconected = 0;
 			DoneJanken = false;
-			cout << "Scissor Count:" << Scissor.size() << endl;
-			cout << "Paper Count:" << Paper.size() << endl;
-			cout << "Stone Count:" << Stone.size() << endl;
+			cout << "Initialize Check Scissor Count:" << Scissor.size() << endl;
+			cout << "Initialize Check Paper Count:" << Paper.size() << endl;
+			cout << "Initialize Check Stone Count:" << Stone.size() << endl;
 		}
 		// 切断されたソケットの削除
 		auto isDisconnected = [](SOCKET sock) {
